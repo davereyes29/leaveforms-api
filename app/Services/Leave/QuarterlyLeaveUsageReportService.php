@@ -21,7 +21,8 @@ use Illuminate\Validation\ValidationException;
  * omitted. Each employee in the monthly-report scope is listed, including
  * employees with no vacation leave in the quarter.
  *
- * Months that have not started are still returned. The client blanks them.
+ * Every month of the selected quarter is returned, including later months
+ * whose dates have not arrived. A quarter that has not started is rejected.
  */
 class QuarterlyLeaveUsageReportService
 {
