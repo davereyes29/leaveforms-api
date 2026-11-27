@@ -429,9 +429,12 @@ class MonthlyAttendanceReportService
     /**
      * Same population as GET /admin/employees: active only, optional effective group.
      *
+     * Authorization is the caller's responsibility. The quarterly leave report
+     * uses this after its own admin check.
+     *
      * @return Collection<int, Employee>
      */
-    private function allActiveEmployees(?int $groupId): Collection
+    public function allActiveEmployees(?int $groupId): Collection
     {
         $query = Employee::query()
             ->with('group')

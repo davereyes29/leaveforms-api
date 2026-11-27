@@ -8,6 +8,7 @@ use App\Http\Controllers\AdminEmployeesWithLwopController;
 use App\Http\Controllers\AdminLeaveController;
 use App\Http\Controllers\AdminLeaveMonetizationCandidatesController;
 use App\Http\Controllers\AdminMonthlyAttendanceReportController;
+use App\Http\Controllers\AdminQuarterlyLeaveUsageReportController;
 use App\Http\Controllers\AdminNewlyRegularizedController;
 use App\Http\Controllers\AdminReminderController;
 use App\Http\Controllers\GroupMemberController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\MeController;
 use App\Http\Controllers\P4MemberController;
 use App\Http\Controllers\TeamCalendarController;
 use App\Http\Controllers\TeamMonthlyAttendanceReportController;
+use App\Http\Controllers\TeamQuarterlyLeaveUsageReportController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -65,6 +67,7 @@ Route::middleware('portal.auth')->group(function () {
     Route::get('/team/reports/monthly-attendance/employees', [TeamMonthlyAttendanceReportController::class, 'employees']);
     Route::get('/team/reports/monthly-attendance/groups', [TeamMonthlyAttendanceReportController::class, 'groups']);
     Route::get('/team/reports/monthly-attendance', [TeamMonthlyAttendanceReportController::class, 'show']);
+    Route::get('/team/reports/quarterly-leave-usage', [TeamQuarterlyLeaveUsageReportController::class, 'show']);
 
     Route::get('/admin/leaves', [AdminLeaveController::class, 'index']);
     Route::post('/admin/leaves/{leave}/cancel', [AdminLeaveController::class, 'cancel']);
@@ -73,6 +76,7 @@ Route::middleware('portal.auth')->group(function () {
     Route::get('/admin/departments', [AdminLeaveController::class, 'departments']);
     Route::get('/admin/employees', [AdminLeaveController::class, 'employees']);
     Route::get('/admin/reports/monthly-attendance', AdminMonthlyAttendanceReportController::class);
+    Route::get('/admin/reports/quarterly-leave-usage', AdminQuarterlyLeaveUsageReportController::class);
     Route::get('/admin/reports/leave-monetization-candidates', AdminLeaveMonetizationCandidatesController::class);
     Route::get('/admin/reports/employees-with-lwop', AdminEmployeesWithLwopController::class);
     Route::get('/admin/balances', [AdminBalanceController::class, 'index']);
