@@ -89,7 +89,7 @@ class QuarterlyLeaveUsageReportServiceTest extends TestCase
                 }
 
                 if ($activeOnly) {
-                    $query->where('emp_status', 1);
+                    $query->whereActive();
                 }
 
                 return $query->pluck('id')->map(fn ($id): int => (int) $id)->all();
@@ -279,11 +279,30 @@ class QuarterlyLeaveUsageReportServiceTest extends TestCase
         ]);
     }
 
+    public function test_admin_report_omits_an_employee_inactive_in_either_database(): void
+    {
+        Employee::query()->insert([
+            ['id' => 559, 'firstname' => 'Andrea', 'surname' => 'Jubay', 'emp_status' => 1, 'group_id' => 16],
+        ]);
+        DB::table('emp_prof')->insert([
+            'fldEmployeeNum' => 559,
+            'fldActive' => 0,
+        ]);
+
+        $report = $this->service->forAdmin(Employee::query()->findOrFail(1), 2026, 3);
+
+        $this->assertSame(
+            [1, 8, 9, 20],
+            array_map(fn (array $row): int => $row['employee']['id'], $report['rows']),
+        );
+    }
+
     private function createSchema(): void
     {
         Schema::dropIfExists('leave_info');
         Schema::dropIfExists('leave_type');
         Schema::dropIfExists('kdtholiday');
+        Schema::dropIfExists('emp_prof');
         Schema::dropIfExists('employee_list');
         Schema::dropIfExists('group_list');
 
@@ -300,6 +319,12 @@ class QuarterlyLeaveUsageReportServiceTest extends TestCase
             $table->string('surname');
             $table->unsignedTinyInteger('emp_status')->default(1);
             $table->unsignedBigInteger('group_id')->nullable();
+        });
+
+        Schema::create('emp_prof', function (Blueprint $table): void {
+            $table->increments('fldID');
+            $table->unsignedBigInteger('fldEmployeeNum');
+            $table->unsignedTinyInteger('fldActive')->default(1);
         });
 
         Schema::create('leave_type', function (Blueprint $table): void {

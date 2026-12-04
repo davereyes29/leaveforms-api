@@ -55,7 +55,7 @@ class AdminBalanceListService
 
         $query = Employee::query()
             ->with('group.department')
-            ->where('emp_status', 1);
+            ->whereActive();
 
         $scopedEmpIds = $this->empIdsForOrgFilters($departmentId, $groupId);
 

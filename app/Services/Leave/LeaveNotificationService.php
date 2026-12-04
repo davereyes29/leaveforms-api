@@ -16,6 +16,7 @@ use App\Mail\Leave\SickLeaveSubmittedMail;
 use App\Models\Kdtph\Employee;
 use App\Models\Leave\LeaveConversion;
 use App\Models\Leave\LeaveInfo;
+use App\Services\Kdtph\UserPermissionGate;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -27,6 +28,7 @@ class LeaveNotificationService
 {
     public function __construct(
         private readonly LeaveApproverRecipientService $recipientService,
+        private readonly UserPermissionGate $permissions,
     ) {}
 
     /**
@@ -536,7 +538,7 @@ class LeaveNotificationService
         $this->sendQuarterlyVlAdminMail(
             $leave,
             $usage,
-            'Quarterly VL exceeded memo: admin email not found.',
+            'Quarterly VL exceeded memo: no recipient email found.',
             'Quarterly VL exceeded memo failed.',
         );
     }
@@ -563,7 +565,7 @@ class LeaveNotificationService
         }
 
         $adminName = $admin->firstname ?: 'there';
-        $ccEmails = $this->managerCcEmails($leave, $admin);
+        $ccEmails = $this->managerCcEmails($leave, [(int) $admin->id]);
 
         try {
             $mail = Mail::to($admin->email);
@@ -609,7 +611,7 @@ class LeaveNotificationService
             return;
         }
 
-        $ccEmails = $this->managerCcEmails($leave, $admin);
+        $ccEmails = $this->managerCcEmails($leave, [(int) $admin->id]);
 
         try {
             $mail = Mail::to($admin->email);
@@ -655,7 +657,7 @@ class LeaveNotificationService
             return;
         }
 
-        $ccEmails = $this->managerCcEmails($leave, $admin);
+        $ccEmails = $this->managerCcEmails($leave, [(int) $admin->id]);
 
         try {
             $mail = Mail::to($admin->email);
@@ -699,23 +701,37 @@ class LeaveNotificationService
 
         $employeeOnLeave = Employee::query()->find($leave->emp_id);
         $employeeName = $employeeOnLeave?->fullName() ?? 'An employee';
-        $admin = $this->adminEmployee();
+        $toRecipients = $this->quarterlyVlExceededToRecipients();
 
-        if ($admin === null) {
+        if ($toRecipients->isEmpty()) {
             Log::warning($missingAdminLog, [
                 'leave_id' => $leave->id,
                 'emp_id' => $leave->emp_id,
                 'admin_emp_id' => config('leave.admin_emp_id'),
+                'permission_id' => config('leave.quarterly_vl_exceeded_permission_id'),
             ]);
 
             return;
         }
 
+        $admin = $toRecipients->first(
+            fn (Employee $recipient): bool => (int) $recipient->id === (int) config('leave.admin_emp_id'),
+        ) ?? $toRecipients->first();
+
+        if (! $admin instanceof Employee) {
+            return;
+        }
+
         $adminName = $admin->firstname ?: 'there';
-        $ccEmails = $this->managerCcEmails($leave, $admin);
+        $toIds = $toRecipients->map(fn (Employee $recipient): int => (int) $recipient->id)->all();
+        $toEmails = $toRecipients->pluck('email')->filter()->unique()->values()->all();
+        $ccEmails = array_values(array_filter(
+            $this->managerCcEmails($leave, $toIds),
+            fn (string $email): bool => ! in_array($email, $toEmails, true),
+        ));
 
         try {
-            $mail = Mail::to($admin->email);
+            $mail = Mail::to($toEmails);
 
             if ($ccEmails !== []) {
                 $mail->cc($ccEmails);
@@ -725,21 +741,61 @@ class LeaveNotificationService
         } catch (\Throwable $exception) {
             Log::error($failedLog, [
                 'leave_id' => $leave->id,
-                'admin_emp_id' => $admin->id,
-                'admin_email' => $admin->email,
+                'recipient_emails' => $toEmails,
                 'error' => $exception->getMessage(),
             ]);
         }
     }
 
     /**
+     * Admin plus every active employee granted the VL Exceed Recipient permission.
+     *
+     * @return Collection<int, Employee>
+     */
+    private function quarterlyVlExceededToRecipients(): Collection
+    {
+        $adminId = (int) config('leave.admin_emp_id');
+        $ids = collect($this->permissions->employeeIdsWith(
+            config('leave.quarterly_vl_exceeded_permission_id'),
+        ));
+
+        if ($adminId > 0) {
+            $ids->prepend($adminId);
+        }
+
+        $ids = $ids
+            ->map(fn ($id): int => (int) $id)
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+
+        return Employee::query()
+            ->whereIn('id', $ids->all())
+            ->whereActive()
+            ->whereNotNull('email')
+            ->where('email', '!=', '')
+            ->get()
+            ->unique('id')
+            ->sortBy(fn (Employee $employee): string => ((int) $employee->id === $adminId ? '0' : '1')
+                .strtolower($employee->surname.' '.$employee->firstname))
+            ->values();
+    }
+
+    /**
+     * @param  list<int>  $excludeEmpIds
      * @return list<string>
      */
-    private function managerCcEmails(LeaveInfo $leave, Employee $admin): array
+    private function managerCcEmails(LeaveInfo $leave, array $excludeEmpIds): array
     {
+        $exclude = array_map(fn ($id): int => (int) $id, $excludeEmpIds);
+
         return $this->recipientService
             ->designatedManagersForEmployee((int) $leave->emp_id)
-            ->reject(fn (Employee $approver) => (int) $approver->id === (int) $admin->id)
+            ->reject(fn (Employee $approver) => in_array((int) $approver->id, $exclude, true))
             ->pluck('email')
             ->filter()
             ->unique()
@@ -772,7 +828,7 @@ class LeaveNotificationService
 
         return Employee::query()
             ->whereIn('id', $ids->unique()->filter(fn (int $id) => $id > 0)->all())
-            ->where('emp_status', 1)
+            ->whereActive()
             ->whereNotNull('email')
             ->where('email', '!=', '')
             ->get()
@@ -788,7 +844,7 @@ class LeaveNotificationService
 
         return Employee::query()
             ->whereKey($empId)
-            ->where('emp_status', 1)
+            ->whereActive()
             ->whereNotNull('email')
             ->where('email', '!=', '')
             ->first();
@@ -804,7 +860,7 @@ class LeaveNotificationService
 
         return Employee::query()
             ->whereKey($adminId)
-            ->where('emp_status', 1)
+            ->whereActive()
             ->whereNotNull('email')
             ->where('email', '!=', '')
             ->first();

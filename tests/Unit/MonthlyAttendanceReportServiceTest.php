@@ -35,9 +35,11 @@ class MonthlyAttendanceReportServiceTest extends TestCase
     {
         parent::setUp();
 
-        config(['database.connections.kdtphdb_new' => config('database.connections.sqlite')]);
-        DB::purge('kdtphdb_new');
-        DB::connection('kdtphdb_new')->setPdo(DB::connection()->getPdo());
+        foreach (['kdtphdb_new', 'kdtphdb'] as $connection) {
+            config(["database.connections.{$connection}" => config('database.connections.sqlite')]);
+            DB::purge($connection);
+            DB::connection($connection)->setPdo(DB::connection()->getPdo());
+        }
 
         $this->createSchema();
 
@@ -76,7 +78,7 @@ class MonthlyAttendanceReportServiceTest extends TestCase
                 }
 
                 if ($activeOnly) {
-                    $query->where('emp_status', 1);
+                    $query->whereActive();
                 }
 
                 return $query->pluck('id')->map(fn ($id): int => (int) $id)->all();
@@ -91,7 +93,7 @@ class MonthlyAttendanceReportServiceTest extends TestCase
                 }
 
                 if ($activeOnly) {
-                    $query->where('emp_status', 1);
+                    $query->whereActive();
                 }
 
                 return $query->pluck('id')->map(fn ($id): int => (int) $id)->all();
@@ -432,6 +434,7 @@ class MonthlyAttendanceReportServiceTest extends TestCase
     {
         Schema::dropIfExists('leave_info');
         Schema::dropIfExists('leave_type');
+        Schema::dropIfExists('emp_prof');
         Schema::dropIfExists('employee_list');
         Schema::dropIfExists('group_list');
 
@@ -448,6 +451,12 @@ class MonthlyAttendanceReportServiceTest extends TestCase
             $table->string('surname');
             $table->unsignedTinyInteger('emp_status')->default(1);
             $table->unsignedBigInteger('group_id')->nullable();
+        });
+
+        Schema::create('emp_prof', function (Blueprint $table): void {
+            $table->increments('fldID');
+            $table->unsignedBigInteger('fldEmployeeNum');
+            $table->unsignedTinyInteger('fldActive')->default(1);
         });
 
         Schema::create('leave_type', function (Blueprint $table): void {

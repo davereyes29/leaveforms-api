@@ -139,7 +139,7 @@ class LeaveApproverRecipientService
 
         return Employee::query()
             ->whereIn('id', $matchingIds)
-            ->where('emp_status', 1)
+            ->whereActive()
             ->whereNotNull('email')
             ->where('email', '!=', '')
             ->get()
@@ -160,7 +160,7 @@ class LeaveApproverRecipientService
 
         $president = Employee::query()
             ->whereKey($presidentId)
-            ->where('emp_status', 1)
+            ->whereActive()
             ->whereNotNull('email')
             ->where('email', '!=', '')
             ->first();

@@ -27,7 +27,7 @@ class LeaveApprovalController extends Controller
      * GET /api/approvals — All Leave Requests for employees in the approver's PIC groups
      * (president: all P4 employees).
      *
-     * Optional query: ?q=alex&group_id=16&status=confirmed&code=VL&sort=desc&page=1&per_page=15
+     * Optional query: ?q=alex&group_id=16&status=confirmed&code=VL&sort=desc&sort_by=period&page=1&per_page=15
      */
     public function index(IndexApprovalsRequest $request): AnonymousResourceCollection
     {
@@ -42,6 +42,7 @@ class LeaveApprovalController extends Controller
             $request->validated('sort') ?? 'desc',
             $groupId !== null ? (int) $groupId : null,
             is_string($q) && $q !== '' ? $q : null,
+            $request->validated('sort_by') === 'period' ? 'period' : 'filed',
         );
 
         return PendingApprovalResource::collection($leaves);

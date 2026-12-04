@@ -27,12 +27,13 @@ class AdminLeaveController extends Controller
     /**
      * GET /api/admin/leaves — org-wide All Leave Requests (admin only).
      *
-     * Optional query: ?q=alex&status=confirmed&code=VL&group_id=16&sort=desc&page=1&per_page=15
+     * Optional query: ?q=alex&status=confirmed&code=VL&group_id=16&month=2026-06&sort=desc&sort_by=period&page=1&per_page=15
      */
     public function index(IndexAdminLeavesRequest $request): AnonymousResourceCollection
     {
         $groupId = $request->validated('group_id');
         $q = $request->validated('q');
+        $month = $request->validated('month');
 
         $leaves = $this->adminLeaveListService->paginateForAdmin(
             $request->employee(),
@@ -42,6 +43,8 @@ class AdminLeaveController extends Controller
             $request->validated('sort') ?? 'desc',
             $groupId !== null ? (int) $groupId : null,
             is_string($q) && $q !== '' ? $q : null,
+            is_string($month) && $month !== '' ? $month : null,
+            $request->validated('sort_by') === 'period' ? 'period' : 'filed',
         );
 
         return PendingApprovalResource::collection($leaves);

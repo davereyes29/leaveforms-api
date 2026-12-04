@@ -67,6 +67,33 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Quarterly VL exceeded memo
+    |--------------------------------------------------------------------------
+    |
+    | kdtphdb.p_permissions.permission_id. Active employees with this
+    | user_permissions row are added to the To line of the quarterly VL
+    | limit reminder, together with LEAVE_ADMIN_EMP_ID. Empty disables
+    | the extra recipients. Default 60 is "VL Exceed Recipient".
+    |
+    */
+    'quarterly_vl_exceeded_permission_id' => (static function (): ?int {
+        $raw = env('LEAVE_QUARTERLY_VL_EXCEEDED_PERMISSION_ID', '60');
+
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+
+        $raw = trim((string) $raw);
+
+        if ($raw === '' || ! ctype_digit($raw) || (int) $raw < 1) {
+            return null;
+        }
+
+        return (int) $raw;
+    })(),
+
+    /*
+    |--------------------------------------------------------------------------
     | Primary-group overrides (leaveforms only)
     |--------------------------------------------------------------------------
     |
@@ -260,9 +287,11 @@ return [
     |
     | Quarterly VL cap is informational (never 422). Confirmed + pending_conversion
     | VL workdays overlapping the quarter count. Converted-to-SL/EL do not.
-    | Projected == cap → employee warning only. Projected > cap → warning;
-    | admin memo email is sent when that leave is approved and the quarter
-    | is actually over the cap.
+    | Projected == cap → employee warning only. Projected > cap → warning.
+    | On approval, compare the quarter total before and after this leave.
+    | Reaching a new whole day of 10 or more sends a memo. A total still
+    | over 9 that reached no such day (9.5, 10.5, 11.5) sends a warning.
+    | To: admin plus VL Exceed Recipient holders. Cc: designated VL approvers.
     |
     */
     'vacation_leave' => [

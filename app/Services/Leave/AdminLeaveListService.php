@@ -7,6 +7,7 @@ use App\Models\Kdtph\Department;
 use App\Models\Kdtph\Employee;
 use App\Models\Kdtph\Group;
 use App\Models\Leave\LeaveInfo;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,6 +19,7 @@ use Illuminate\Support\Collection;
  * No PIC / formspic scoping. Includes the admin's own leaves.
  * Optional group_id filters by the person-on-leave's effective primary group.
  * Optional q searches the person on leave by name or employee number.
+ * Optional month (YYYY-MM) keeps leaves whose start/end dates overlap that calendar month.
  * Default statuses: pending_approval, pending_conversion, confirmed, converted_to_sl, converted_to_el.
  * rejected and cancelled are omitted.
  */
@@ -49,6 +51,8 @@ class AdminLeaveListService
         string $sort,
         ?int $groupId = null,
         ?string $q = null,
+        ?string $month = null,
+        string $sortBy = 'filed',
     ): LengthAwarePaginator {
         if (! $this->approverResolver->contextFor($admin->id)->isAdmin) {
             throw new AuthorizationException('Only admin can view all leave requests.');
@@ -79,11 +83,10 @@ class AdminLeaveListService
             });
         }
 
-        $direction = $sort === 'asc' ? 'asc' : 'desc';
+        $this->applyMonth($query, $month);
+        $this->applyListSort($query, $sort, $sortBy);
 
-        $paginator = $query
-            ->orderBy('created_at', $direction)
-            ->paginate($perPage);
+        $paginator = $query->paginate($perPage);
 
         $this->attachEmployees(collect($paginator->items()));
 
@@ -144,7 +147,7 @@ class AdminLeaveListService
 
         $query = Employee::query()
             ->with('group')
-            ->where('emp_status', 1);
+            ->whereActive();
 
         if ($groupId !== null) {
             $empIds = $this->approverResolver->employeeIdsInEffectiveGroups(
@@ -207,6 +210,44 @@ class AdminLeaveListService
             ->map(fn ($id): int => (int) $id)
             ->values()
             ->all();
+    }
+
+    /**
+     * @param  Builder<LeaveInfo>  $query
+     */
+    private function applyListSort(Builder $query, string $sort, string $sortBy): void
+    {
+        $direction = $sort === 'asc' ? 'asc' : 'desc';
+
+        if ($sortBy === 'period') {
+            $query->orderBy('start_date', $direction)
+                ->orderBy('end_date', $direction)
+                ->orderBy('id', $direction);
+
+            return;
+        }
+
+        $query->orderBy('created_at', $direction)
+            ->orderBy('id', $direction);
+    }
+
+    /**
+     * Keep a leave when its period overlaps the calendar month.
+     *
+     * @param  Builder<LeaveInfo>  $query
+     */
+    private function applyMonth(Builder $query, ?string $month): void
+    {
+        if ($month === null || $month === '') {
+            return;
+        }
+
+        $start = CarbonImmutable::createFromFormat('Y-m-d', $month.'-01')->startOfDay();
+        $monthStart = $start->toDateString();
+        $monthEnd = $start->endOfMonth()->toDateString();
+
+        $query->whereDate('start_date', '<=', $monthEnd)
+            ->whereDate('end_date', '>=', $monthStart);
     }
 
     /**

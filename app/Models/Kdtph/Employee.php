@@ -14,6 +14,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  *
  * Table: kdtphdb_new.employee_list
  * Current job title: emp_prof.fldDesig → designation_list (see resolvedJobDesignation()).
+ *
+ * Active only when employee_list.emp_status is 1 and, if an emp_prof row
+ * exists, kdtphdb.emp_prof.fldActive is also 1. Either database marking the
+ * employee inactive is enough. A missing emp_prof row is not an inactive mark.
  */
 class Employee extends Model
 {
@@ -116,6 +120,29 @@ class Employee extends Model
         return $query;
     }
 
+    /**
+     * @param  Builder<Employee>  $query
+     * @return Builder<Employee>
+     */
+    public function scopeWhereActive(Builder $query): Builder
+    {
+        $query->where($query->qualifyColumn('emp_status'), 1);
+
+        $inactiveIds = EmpProf::query()
+            ->where('fldActive', '!=', 1)
+            ->pluck('fldEmployeeNum')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($inactiveIds !== []) {
+            $query->whereNotIn($query->qualifyColumn('id'), $inactiveIds);
+        }
+
+        return $query;
+    }
+
     public function fullName(): string
     {
         return trim("{$this->firstname} {$this->surname}");
@@ -123,7 +150,18 @@ class Employee extends Model
 
     public function isActive(): bool
     {
-        return (int) $this->emp_status === 1;
+        if ((int) $this->emp_status !== 1) {
+            return false;
+        }
+
+        if ($this->relationLoaded('empProf')) {
+            return $this->empProf === null || (int) $this->empProf->fldActive === 1;
+        }
+
+        return ! EmpProf::query()
+            ->where('fldEmployeeNum', (int) $this->id)
+            ->where('fldActive', '!=', 1)
+            ->exists();
     }
 
     public function isMale(): bool

@@ -7,6 +7,7 @@ use App\Models\Kdtph\Employee;
 use App\Models\Leave\LeaveInfo;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Read-only queries for leave request lists and detail.
@@ -35,13 +36,42 @@ class LeaveListService
         int $empId,
         ?LeaveStatus $status = null,
         int $perPage = 15,
+        ?string $code = null,
+        string $sort = 'desc',
+        string $sortBy = 'filed',
     ): LengthAwarePaginator {
-        return LeaveInfo::query()
+        $query = LeaveInfo::query()
             ->with('leaveType')
             ->where('emp_id', $empId)
             ->when($status !== null, fn ($query) => $query->where('status', $status->value))
-            ->orderByDesc('created_at')
-            ->paginate($perPage);
+            ->when($code !== null && $code !== '', function (Builder $query) use ($code): void {
+                $query->whereHas('leaveType', function (Builder $type) use ($code): void {
+                    $type->where('code', $code);
+                });
+            });
+
+        $this->applyListSort($query, $sort, $sortBy);
+
+        return $query->paginate($perPage);
+    }
+
+    /**
+     * @param  Builder<LeaveInfo>  $query
+     */
+    private function applyListSort(Builder $query, string $sort, string $sortBy): void
+    {
+        $direction = $sort === 'asc' ? 'asc' : 'desc';
+
+        if ($sortBy === 'period') {
+            $query->orderBy('start_date', $direction)
+                ->orderBy('end_date', $direction)
+                ->orderBy('id', $direction);
+
+            return;
+        }
+
+        $query->orderBy('created_at', $direction)
+            ->orderBy('id', $direction);
     }
 
     /**

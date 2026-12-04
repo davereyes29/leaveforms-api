@@ -250,7 +250,7 @@ Unexpected sickness **without** a medical certificate is filed as VL, then conve
 3. Snapshot requirements + reserve paid **VL** credits (or LWOP path).
 4. Approvers act per matrix above.
 5. When all requirements satisfied → **confirm immediately**. **No admin step** on the original VL request.
-6. Quarterly VL cap (**9.00** confirmed workdays, calendar quarter, Asia/Manila) is informational — **do not block** approval. `converted_to_sl` / `converted_to_el` do not count; `pending_conversion` still does. At **9.00** warn the employee. Above **9.00** warn the employee; when such a request is **approved** and confirmed VL is over the cap, email **To** admin, **CC** designated VL-matrix approvers (quarterly VL limit reminder).
+6. Quarterly VL cap (**9.00** confirmed workdays, calendar quarter, Asia/Manila) is informational — **do not block** approval. `converted_to_sl` / `converted_to_el` do not count; `pending_conversion` still does. At **9.00** warn the employee. Above **9.00** warn the employee. On **approval**, compare the quarter total before and after this leave. Reaching a new whole day of **10 or more** (including a leave that passes that day and lands on a half, such as 9.50 → 10.50) emails a **memo**. A total still over 9 that reached no such day (9.50, 10.50, 11.50) emails a **warning**. One approval that passes day 10 and day 11 sends one memo covering both. **To** admin and holders of `LEAVE_QUARTERLY_VL_EXCEEDED_PERMISSION_ID` (default permission **60**, “VL Exceed Recipient”). **CC** designated VL-matrix approvers who are not already on To.
 
 ### Sick Leave (SL) — direct filing
 
@@ -424,7 +424,7 @@ app/Services/Leave/
   LeaveFinalizationService.php // confirm + call LeaveBalanceService
   LeaveCancellationService.php // employee pending cancel; admin confirmed cancel
   LeaveSubmissionService.php   // submit + snapshot requirements + reserve
-  LeaveNotificationService.php // VL To PICs; SL/conversion/quarterly VL memo To admin + CC PICs
+  LeaveNotificationService.php // VL To PICs; SL/conversion To admin + CC PICs; quarterly VL memo To admin + permission 60, CC PICs
 ```
 
 Controllers stay thin: validate input → call service → return JSON.

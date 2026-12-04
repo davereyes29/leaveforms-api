@@ -22,15 +22,16 @@ class QuarterlyVlExceededMail extends Mailable
         public string $adminName,
         public array $usage,
     ) {
-        $this->embedLeaveMailIcons('alert.png');
+        $this->embedLeaveMailIcons($this->isWarning() ? 'alert.png' : 'alert-memo.png');
     }
 
     public function envelope(): Envelope
     {
         $quarter = $this->quarterLabel();
+        $kind = $this->isWarning() ? 'Warning' : 'Memo';
 
         return new Envelope(
-            subject: 'Quarterly Leave Limit Reminder — '.$this->employeeName.' ('.$quarter.')',
+            subject: 'Quarterly Leave Limit '.$kind.' — '.$this->employeeName.' ('.$quarter.')',
         );
     }
 
@@ -44,13 +45,43 @@ class QuarterlyVlExceededMail extends Mailable
                 'usage' => $this->usage,
                 'leave' => $this->leave,
                 'quarterLabel' => $this->quarterLabel(),
+                'isWarning' => $this->isWarning(),
                 'approvedVlLabel' => $this->daysLabel((string) ($this->usage['taken'] ?? '0')),
+                'beforeLabel' => $this->daysLabel((string) ($this->usage['before'] ?? '0')),
+                'memoDaysLabel' => $this->memoDaysLabel(),
                 'excessLabel' => $this->daysLabel($this->excessDays()),
                 'latestLeaveDates' => $this->latestLeaveDates(),
                 'durationLabel' => $this->durationLabel(),
                 'frontendUrl' => LeaveMailLink::adminView((int) $this->leave->id),
             ],
         );
+    }
+
+    private function isWarning(): bool
+    {
+        return ($this->usage['notice'] ?? 'memo') === 'warning';
+    }
+
+    private function memoDaysLabel(): string
+    {
+        $days = array_values(array_filter(
+            $this->usage['memo_days'] ?? [],
+            fn ($day): bool => is_int($day) || (is_string($day) && ctype_digit($day)),
+        ));
+
+        if ($days === []) {
+            return 'a memo day';
+        }
+
+        $labels = array_map(fn ($day): string => 'day '.(int) $day, $days);
+
+        if (count($labels) === 1) {
+            return $labels[0];
+        }
+
+        $last = array_pop($labels);
+
+        return implode(', ', $labels).' and '.$last;
     }
 
     private function quarterLabel(): string

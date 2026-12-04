@@ -246,7 +246,7 @@ class AdminAnnualEntitlementService
     private function eligibleQuery(CarbonImmutable $asOf, ?int $groupId, ?string $q, ?array $empIds = null): Builder
     {
         $query = Employee::query()
-            ->where('emp_status', 1)
+            ->whereActive()
             ->whereNotNull('date_hired')
             ->whereDate('date_hired', '<=', $asOf->toDateString())
             ->whereEmploymentStatus(EmploymentStatus::Regular);

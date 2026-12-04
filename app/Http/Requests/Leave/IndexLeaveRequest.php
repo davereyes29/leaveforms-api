@@ -20,6 +20,24 @@ class IndexLeaveRequest extends FormRequest
                 'status' => strtolower($this->status),
             ]);
         }
+
+        if ($this->has('code') && is_string($this->code)) {
+            $this->merge([
+                'code' => strtoupper($this->code),
+            ]);
+        }
+
+        if ($this->has('sort') && is_string($this->sort)) {
+            $this->merge([
+                'sort' => strtolower($this->sort),
+            ]);
+        }
+
+        if ($this->has('sort_by') && is_string($this->sort_by)) {
+            $this->merge([
+                'sort_by' => strtolower($this->sort_by),
+            ]);
+        }
     }
 
     /**
@@ -29,6 +47,14 @@ class IndexLeaveRequest extends FormRequest
     {
         return [
             'status' => ['sometimes', 'nullable', Rule::enum(LeaveStatus::class)],
+            'code' => [
+                'sometimes',
+                'nullable',
+                'string',
+                Rule::exists('leave_type', 'code'),
+            ],
+            'sort' => ['sometimes', 'nullable', Rule::in(['asc', 'desc'])],
+            'sort_by' => ['sometimes', 'nullable', Rule::in(['filed', 'period'])],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ];
     }

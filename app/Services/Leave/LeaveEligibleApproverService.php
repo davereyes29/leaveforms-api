@@ -201,7 +201,7 @@ class LeaveEligibleApproverService
 
         return Employee::query()
             ->whereIn('id', $matchingIds->all())
-            ->where('emp_status', 1)
+            ->whereActive()
             ->get()
             ->map(function (Employee $employee) {
                 $type = $this->approverResolver
@@ -228,7 +228,7 @@ class LeaveEligibleApproverService
 
         return Employee::query()
             ->whereKey($presidentId)
-            ->where('emp_status', 1)
+            ->whereActive()
             ->first();
     }
 
@@ -242,7 +242,7 @@ class LeaveEligibleApproverService
 
         return Employee::query()
             ->whereKey($adminId)
-            ->where('emp_status', 1)
+            ->whereActive()
             ->first();
     }
 

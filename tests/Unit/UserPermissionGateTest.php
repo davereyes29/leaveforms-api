@@ -28,8 +28,9 @@ class UserPermissionGateTest extends TestCase
         });
 
         DB::connection('kdtphdb')->table('user_permissions')->insert([
-            'permission_id' => 59,
-            'fldEmployeeNum' => 10,
+            ['permission_id' => 59, 'fldEmployeeNum' => 10],
+            ['permission_id' => 60, 'fldEmployeeNum' => 10],
+            ['permission_id' => 60, 'fldEmployeeNum' => 101],
         ]);
 
         config(['leave.all_employee_monthly_report_permission_id' => 59]);
@@ -61,5 +62,19 @@ class UserPermissionGateTest extends TestCase
         $this->assertFalse($this->gate->canViewAllEmployeeMonthlyReport(10));
         $this->assertFalse($this->gate->has(10, ''));
         $this->assertFalse($this->gate->has(10, 0));
+    }
+
+    public function test_employee_ids_with_returns_holders_of_that_permission(): void
+    {
+        $ids = $this->gate->employeeIdsWith(60);
+        sort($ids);
+
+        $this->assertSame([10, 101], $ids);
+    }
+
+    public function test_employee_ids_with_returns_nothing_when_the_permission_is_blank(): void
+    {
+        $this->assertSame([], $this->gate->employeeIdsWith(null));
+        $this->assertSame([], $this->gate->employeeIdsWith(0));
     }
 }

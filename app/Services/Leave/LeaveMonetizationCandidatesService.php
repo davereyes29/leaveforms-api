@@ -170,7 +170,7 @@ class LeaveMonetizationCandidatesService
     {
         $employees = Employee::query()
             ->with('group')
-            ->where('emp_status', 1)
+            ->whereActive()
             ->orderBy('id')
             ->get();
 

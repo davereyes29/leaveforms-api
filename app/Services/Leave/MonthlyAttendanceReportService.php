@@ -294,7 +294,7 @@ class MonthlyAttendanceReportService
 
         return [
             Employee::query()
-                ->where('emp_status', 1)
+                ->whereActive()
                 ->pluck('id')
                 ->map(fn ($id): int => (int) $id)
                 ->all(),
@@ -427,7 +427,7 @@ class MonthlyAttendanceReportService
     }
 
     /**
-     * Same population as GET /admin/employees: active only, optional effective group.
+     * Same population as GET /admin/employees: active in both employee databases, optional effective group.
      *
      * Authorization is the caller's responsibility. The quarterly leave report
      * uses this after its own admin check.
@@ -438,7 +438,7 @@ class MonthlyAttendanceReportService
     {
         $query = Employee::query()
             ->with('group')
-            ->where('emp_status', 1);
+            ->whereActive();
 
         if ($groupId !== null) {
             $empIds = $this->approverResolver->employeeIdsInEffectiveGroups(

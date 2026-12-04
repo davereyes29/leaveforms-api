@@ -498,7 +498,7 @@ Self-filed VL notice (Asia/Manila): **3.00 up to but not including 4.00 workdays
 
 `taken` is **confirmed** + **pending_conversion** VL workdays overlapping that quarter. Pending, rejected, cancelled, `converted_to_sl`, and `converted_to_el` do **not** count. Half-days count as **0.50**. A range that spans two quarters returns `quarters[]` and top-level fields for the more severe quarter.
 
-On approve of a VL request that puts confirmed VL over **9.00** in that quarter, the API emails **To** admin and **CC** designated VL-matrix approvers (same PIC set as SL submit; person on leave). The mail is a **quarterly VL limit reminder** for management monitoring (employee name, quarter totals, excess, and the latest approved leave). Submit, edit, cancel, and reject do **not** send this memo.
+On approve, compare confirmed VL in that quarter before and after this leave. Reaching a new whole day of **10 or more** emails a **memo** (9.50 → 10.50 is a memo for day 10; one leave that also passes day 11 is one memo for both). A total still over 9 that reached no such day emails a **warning** (9 → 9.50, 10 → 10.50, 11 → 11.50). **To** admin and every active employee with `user_permissions.permission_id` = `LEAVE_QUARTERLY_VL_EXCEEDED_PERMISSION_ID` (default **60**, “VL Exceed Recipient”). **CC** designated VL-matrix approvers who are not already on To (same PIC set as SL submit; person on leave). Submit, edit, cancel, and reject do **not** send either email.
 
 ```json
 {

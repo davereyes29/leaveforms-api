@@ -287,7 +287,7 @@ class AdminNewlyRegularizedService
         $yearStart = $this->yearStart($year)->toDateString();
 
         $query = Employee::query()
-            ->where('emp_status', 1)
+            ->whereActive()
             ->whereNotNull('date_hired')
             ->whereDate('date_hired', '>', $yearStart)
             ->whereDate('date_hired', '<=', $latestHireForMin)

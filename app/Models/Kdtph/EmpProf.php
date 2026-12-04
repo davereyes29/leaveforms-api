@@ -23,12 +23,14 @@ class EmpProf extends Model
     protected $fillable = [
         'fldEmployeeNum',
         'fldDesig',
+        'fldActive',
     ];
 
     protected function casts(): array
     {
         return [
             'fldEmployeeNum' => 'integer',
+            'fldActive' => 'integer',
         ];
     }
 }

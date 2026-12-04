@@ -39,6 +39,12 @@ class IndexApprovalsRequest extends FormRequest
             ]);
         }
 
+        if ($this->has('sort_by') && is_string($this->sort_by)) {
+            $this->merge([
+                'sort_by' => strtolower($this->sort_by),
+            ]);
+        }
+
         if ($this->has('q') && is_string($this->q)) {
             $this->merge([
                 'q' => trim($this->q),
@@ -78,6 +84,7 @@ class IndexApprovalsRequest extends FormRequest
                 Rule::exists(Group::class, 'id'),
             ],
             'sort' => ['sometimes', 'nullable', Rule::in(['asc', 'desc'])],
+            'sort_by' => ['sometimes', 'nullable', Rule::in(['filed', 'period'])],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ];
     }

@@ -101,6 +101,51 @@ class VacationLeaveQuarterUsageService
     }
 
     /**
+     * Warning or memo emails for a just-confirmed VL.
+     *
+     * Taken on each slice already includes this leave. A whole day of 10 or
+     * more that this approval reached is a memo, including when the total
+     * continues past that day. A total still over the cap that reached no
+     * such day is a warning (9.5, 10.5, 11.5 after a half day on 9, 10, or 11).
+     *
+     * @param  Usage  $usage
+     * @return list<array<string, mixed>>
+     */
+    public function confirmedNotices(array $usage): array
+    {
+        if (($usage['applicable'] ?? false) !== true) {
+            return [];
+        }
+
+        $cap = bcadd((string) ($usage['cap'] ?? $this->cap()), '0', 2);
+        $slices = $usage['quarters'] ?? [];
+
+        if ($slices === []) {
+            $slices = [[
+                'quarter' => $usage['quarter'] ?? null,
+                'period' => $usage['period'] ?? null,
+                'taken' => $usage['taken'] ?? '0.00',
+                'this_request' => $usage['this_request'] ?? '0.00',
+                'projected' => $usage['projected'] ?? '0.00',
+                'cap' => $cap,
+                'level' => $usage['level'] ?? VacationLeaveQuarterLevel::Ok->value,
+            ]];
+        }
+
+        $notices = [];
+
+        foreach ($slices as $slice) {
+            $notice = $this->noticeForSlice($slice, $cap);
+
+            if ($notice !== null) {
+                $notices[] = $notice;
+            }
+        }
+
+        return $notices;
+    }
+
+    /**
      * @return Usage
      */
     private function build(
@@ -253,6 +298,64 @@ class VacationLeaveQuarterUsageService
             'start_date' => $start->toDateString(),
             'end_date' => $end->toDateString(),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $slice
+     * @return array<string, mixed>|null
+     */
+    private function noticeForSlice(array $slice, string $cap): ?array
+    {
+        $after = bcadd((string) ($slice['taken'] ?? '0'), '0', 2);
+        $added = bcadd((string) ($slice['this_request'] ?? '0'), '0', 2);
+
+        if (bccomp($added, '0', 2) !== 1) {
+            return null;
+        }
+
+        $before = bcsub($after, $added, 2);
+
+        if (bccomp($before, '0', 2) === -1) {
+            $before = '0.00';
+        }
+
+        $memoDays = $this->memoDaysReached($before, $after, $cap);
+
+        if ($memoDays !== []) {
+            $kind = 'memo';
+        } elseif (bccomp($after, $cap, 2) === 1) {
+            $kind = 'warning';
+        } else {
+            return null;
+        }
+
+        return array_merge($slice, [
+            'cap' => $cap,
+            'taken' => $after,
+            'before' => $before,
+            'after' => $after,
+            'notice' => $kind,
+            'memo_days' => $memoDays,
+        ]);
+    }
+
+    /**
+     * Whole days of (cap + 1) or more that this approval reached.
+     *
+     * @return list<int>
+     */
+    private function memoDaysReached(string $before, string $after, string $cap): array
+    {
+        $firstMemoDay = (int) bcadd(bcadd($cap, '0', 0), '1', 0);
+        $days = [];
+
+        for ($day = $firstMemoDay; bccomp((string) $day, $after, 2) <= 0; $day++) {
+            if (bccomp($before, (string) $day, 2) === -1) {
+                $days[] = $day;
+            }
+        }
+
+        return $days;
     }
 
     private function level(string $projected, string $cap): VacationLeaveQuarterLevel

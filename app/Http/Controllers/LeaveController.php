@@ -48,7 +48,7 @@ class LeaveController extends Controller
     /**
      * GET /api/leaves — list the current employee's leave requests (slim rows).
      *
-     * Optional query: ?status=pending_approval&per_page=10
+     * Optional query: ?status=pending_approval&code=VL&sort=desc&sort_by=period&page=1&per_page=10
      */
     public function index(IndexLeaveRequest $request): AnonymousResourceCollection
     {
@@ -56,6 +56,9 @@ class LeaveController extends Controller
             $request->employee()->id,
             $request->enum('status', LeaveStatus::class),
             $request->integer('per_page', 15),
+            $request->validated('code'),
+            $request->validated('sort') ?? 'desc',
+            $request->validated('sort_by') === 'period' ? 'period' : 'filed',
         );
 
         return LeaveSummaryResource::collection($leaves);

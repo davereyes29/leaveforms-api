@@ -51,6 +51,7 @@ class ApproverLeaveListService
         string $sort,
         ?int $groupId = null,
         ?string $q = null,
+        string $sortBy = 'filed',
     ): LengthAwarePaginator {
         $context = $this->approverResolver->contextFor($approver->id);
         $empIds = $context->isPresident
@@ -80,9 +81,16 @@ class ApproverLeaveListService
 
         $direction = $sort === 'asc' ? 'asc' : 'desc';
 
-        $paginator = $query
-            ->orderBy('created_at', $direction)
-            ->paginate($perPage);
+        if ($sortBy === 'period') {
+            $query->orderBy('start_date', $direction)
+                ->orderBy('end_date', $direction)
+                ->orderBy('id', $direction);
+        } else {
+            $query->orderBy('created_at', $direction)
+                ->orderBy('id', $direction);
+        }
+
+        $paginator = $query->paginate($perPage);
 
         $this->attachEmployees(collect($paginator->items()));
 

@@ -217,7 +217,7 @@ class AdminContractualEntitlementService
     private function eligibleQuery(?int $groupId, ?string $q, ?array $empIds = null): Builder
     {
         $query = Employee::query()
-            ->where('emp_status', 1)
+            ->whereActive()
             ->whereEmploymentStatus(EmploymentStatus::Contractual);
 
         if ($empIds !== null) {

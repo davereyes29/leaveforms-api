@@ -16,4 +16,13 @@ class IndexAdminLeavesRequestTest extends TestCase
         $this->assertContains('string', $rules['q']);
         $this->assertContains('max:100', $rules['q']);
     }
+
+    public function test_month_is_an_optional_calendar_month(): void
+    {
+        $rules = (new IndexAdminLeavesRequest)->rules();
+
+        $this->assertContains('sometimes', $rules['month']);
+        $this->assertContains('nullable', $rules['month']);
+        $this->assertContains('date_format:Y-m', $rules['month']);
+    }
 }

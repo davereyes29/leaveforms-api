@@ -5,7 +5,9 @@ namespace App\Services\Leave;
 use App\Models\Leave\LeaveInfo;
 
 /**
- * Emails admin when confirmed VL exceeds 9 days in a calendar quarter.
+ * Emails admin and VL Exceed Recipient holders when a confirmed VL
+ * reaches a memo day (10, 11, 12, …) or lands on a half-day warning
+ * (9.5, 10.5, 11.5) without reaching the next whole day.
  */
 class VacationLeaveQuarterNoticeService
 {
@@ -18,10 +20,8 @@ class VacationLeaveQuarterNoticeService
     {
         $usage = $this->usageService->afterConfirmed($leave);
 
-        if (! $this->usageService->exceedsCap($usage)) {
-            return;
+        foreach ($this->usageService->confirmedNotices($usage) as $notice) {
+            $this->notificationService->notifyAdminOnQuarterlyVlExceeded($leave, $notice);
         }
-
-        $this->notificationService->notifyAdminOnQuarterlyVlExceeded($leave, $usage);
     }
 }

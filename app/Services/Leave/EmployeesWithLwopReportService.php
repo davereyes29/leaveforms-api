@@ -259,7 +259,7 @@ class EmployeesWithLwopReportService
     {
         $query = Employee::query()
             ->with('group')
-            ->where('emp_status', 1);
+            ->whereActive();
 
         if ($groupId !== null) {
             $empIds = $this->approverResolver->employeeIdsInEffectiveGroups(

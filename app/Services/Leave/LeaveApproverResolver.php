@@ -60,7 +60,7 @@ class LeaveApproverResolver
         }
 
         if ($activeOnly) {
-            $query->where('emp_status', 1);
+            $query->whereActive();
         }
 
         return $query
@@ -198,7 +198,7 @@ class LeaveApproverResolver
         }
 
         if ($activeOnly) {
-            $query->where('emp_status', 1);
+            $query->whereActive();
         }
 
         return $query
